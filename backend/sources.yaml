@@ -1,0 +1,112 @@
+# Curated AI news sources. Edit freely — the collector reads this on every run.
+#
+# categories: research | labs | industry | policy | events | open_source | general
+# region is informational and shown in the UI as a tag.
+
+arxiv:
+  categories: [cs.AI, cs.LG, cs.CL]
+  max_results: 150   # per category, sorted by most recent submission
+
+# Hacker News front page, filtered locally by AI keywords
+hackernews:
+  url: https://hnrss.org/frontpage?count=100
+  enabled: true
+
+feeds:
+  # ── AI labs & companies ────────────────────────────────────────────────
+  - name: OpenAI News
+    url: https://openai.com/news/rss.xml
+    region: US
+    category_hint: labs
+  - name: Google DeepMind
+    url: https://deepmind.google/blog/rss.xml
+    region: UK
+    category_hint: labs
+  - name: Google AI Blog
+    url: https://blog.google/technology/ai/rss/
+    region: US
+    category_hint: labs
+  - name: Microsoft Research
+    url: https://www.microsoft.com/en-us/research/feed/
+    region: US
+    category_hint: research
+  - name: Hugging Face Blog
+    url: https://huggingface.co/blog/feed.xml
+    region: US/FR
+    category_hint: open_source
+  - name: NVIDIA Blog
+    url: https://blogs.nvidia.com/feed/
+    region: US
+    category_hint: industry
+  - name: AWS Machine Learning Blog
+    url: https://aws.amazon.com/blogs/machine-learning/feed/
+    region: US
+    category_hint: industry
+
+  # ── Media & analysis (US / global) ─────────────────────────────────────
+  - name: TechCrunch AI
+    url: https://techcrunch.com/category/artificial-intelligence/feed/
+    region: US
+    category_hint: general
+  - name: VentureBeat AI
+    url: https://venturebeat.com/category/ai/feed/
+    region: US
+    category_hint: general
+  - name: The Verge AI
+    url: https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
+    region: US
+    category_hint: general
+  - name: MIT Technology Review
+    url: https://www.technologyreview.com/feed/
+    region: US
+    category_hint: general
+    ai_only: true    # broad feed — keep only AI-relevant items (keyword prefilter)
+  - name: Ars Technica AI
+    url: https://arstechnica.com/ai/feed/
+    region: US
+    category_hint: general
+  - name: Wired AI
+    url: https://www.wired.com/feed/tag/ai/latest/rss
+    region: US
+    category_hint: general
+  - name: IEEE Spectrum AI
+    url: https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss
+    region: US
+    category_hint: general
+
+  # ── International ──────────────────────────────────────────────────────
+  - name: The Next Web
+    url: https://thenextweb.com/feed
+    region: EU
+    category_hint: general
+    ai_only: true
+  - name: Sifted
+    url: https://sifted.eu/feed
+    region: EU
+    category_hint: industry
+    ai_only: true
+  - name: Rest of World
+    url: https://restofworld.org/feed/latest/
+    region: Global
+    category_hint: general
+    ai_only: true
+  - name: SCMP Tech
+    url: https://www.scmp.com/rss/36/feed
+    region: Asia
+    category_hint: general
+    ai_only: true
+
+  # ── Newsletters & commentary ───────────────────────────────────────────
+  - name: Import AI
+    url: https://importai.substack.com/feed
+    region: US
+    category_hint: general
+  - name: The Gradient
+    url: https://thegradient.pub/rss/
+    region: US
+    category_hint: research
+  - name: Simon Willison
+    url: https://simonwillison.net/atom/everything/
+    region: UK
+    category_hint: open_source
+    ai_only: true
