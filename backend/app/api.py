@@ -5,6 +5,7 @@ import threading
 import traceback
 from typing import Optional
 
+import anthropic
 from fastapi import APIRouter, HTTPException, Query
 
 from . import db, pipeline
@@ -99,6 +100,39 @@ def get_edition(date: str):
 # ── Generation ────────────────────────────────────────────────────────────
 
 
+def _friendly_error(e: Exception) -> str:
+    """Turn an SDK exception into something the reader can act on.
+
+    Branches on the typed exception classes and status codes rather than the
+    message text: the class hierarchy is the SDK's stable contract, the exact
+    wording of `str(e)` is not. Anything unrecognized falls through unchanged so
+    we never hide a real error behind a guess.
+    """
+    if isinstance(e, anthropic.APIStatusError):
+        if e.status_code == 529:
+            return (
+                "Anthropic's API is temporarily overloaded — this is on their "
+                "side, not a problem with your key or this app. Wait a minute "
+                "and generate again."
+            )
+        if e.status_code == 429:
+            return (
+                "Hit the rate limit for your API key. Wait a minute and "
+                "generate again."
+            )
+        if e.status_code == 401:
+            return "ANTHROPIC_API_KEY was rejected. Check the key in backend/.env."
+        if e.status_code >= 500:
+            return (
+                f"Anthropic API server error ({e.status_code}). Transient — "
+                "generating again should work."
+            )
+        return f"Anthropic API rejected the request ({e.status_code}): {e.message}"
+    if isinstance(e, anthropic.APIConnectionError):
+        return "Could not reach the Anthropic API. Check your network connection."
+    return str(e)
+
+
 def _run_pipeline() -> None:
     global _gen_state
     try:
@@ -110,8 +144,9 @@ def _run_pipeline() -> None:
         _gen_state.edition_date = edition_date
         _gen_state.stage = "done"
     except Exception as e:
+        # Full traceback still goes to the server log; the UI gets the short version.
         traceback.print_exc()
-        _gen_state.error = str(e)
+        _gen_state.error = _friendly_error(e)
         _gen_state.stage = "failed"
     finally:
         _gen_state.running = False

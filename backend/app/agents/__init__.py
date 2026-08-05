@@ -22,7 +22,12 @@ def get_client() -> anthropic.Anthropic:
                 "ANTHROPIC_API_KEY is not set. Copy backend/.env.example to backend/.env "
                 "and add your key."
             )
-        _client = anthropic.Anthropic()
+        # A pipeline run makes dozens of calls, so a transient 529/429 on any one
+        # of them fails the whole edition. The SDK retries 429/5xx/529 with
+        # exponential backoff; 6 retries stretches that window to roughly a
+        # minute, which covers most capacity blips. Latency doesn't matter here —
+        # this is a batch job, not a request/response path.
+        _client = anthropic.Anthropic(max_retries=6)
     return _client
 
 
