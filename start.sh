@@ -19,4 +19,4 @@ cd backend
 uv sync
 echo ""
 echo "The AI Times -> http://localhost:8010"
-exec uv run uvicorn app.main:app --port 8010
+exec uv run uvicorn app.main:app --port 8010 --reload
