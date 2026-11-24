@@ -1,7 +1,7 @@
 """Summarizer agent: newspaper headline + 2-3 sentence summary per selected article."""
 
 from ..models import SummaryBatch
-from . import MODEL_FAST, UsageTracker, batched, get_client
+from . import STAGES, UsageTracker, batched, run_structured_batch
 
 BATCH_SIZE = 15
 
@@ -24,27 +24,19 @@ def _article_line(a: dict) -> str:
 
 def summarize(articles: list[dict], usage: UsageTracker, progress=None) -> dict[int, tuple[str, str]]:
     """Returns {article_id: (headline, summary)}."""
-    client = get_client()
+    chunks = batched(articles, BATCH_SIZE)
+    prompts = [
+        "Write headlines and summaries for these articles:\n\n"
+        + "\n".join(_article_line(a) for a in chunk)
+        for chunk in chunks
+    ]
+    outputs = run_structured_batch(
+        prompts, stage=STAGES["summarize"], system=SYSTEM,
+        output_model=SummaryBatch, usage=usage, progress=progress,
+    )
     result: dict[int, tuple[str, str]] = {}
-    batches = batched(articles, BATCH_SIZE)
-    for i, batch in enumerate(batches):
-        if progress:
-            progress(f"batch {i + 1}/{len(batches)}")
-        prompt = "Write headlines and summaries for these articles:\n\n" + "\n".join(
-            _article_line(a) for a in batch
-        )
-        response = client.messages.parse(
-            model=MODEL_FAST,
-            max_tokens=8000,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=SummaryBatch,
-        )
-        usage.add(MODEL_FAST, response.usage)
-        parsed = response.parsed_output
-        if parsed is None:
-            continue
-        valid_ids = {a["id"] for a in batch}
+    for index, parsed in outputs.items():
+        valid_ids = {a["id"] for a in chunks[index]}
         for item in parsed.items:
             if item.id in valid_ids:
                 result[item.id] = (item.headline.strip(), item.summary.strip())

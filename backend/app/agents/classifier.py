@@ -1,7 +1,7 @@
 """Triage agent: filters noise and assigns each article a category."""
 
 from ..models import CATEGORY_LABELS, ClassificationBatch
-from . import MODEL_FAST, UsageTracker, batched, get_client
+from . import STAGES, UsageTracker, batched, run_structured_batch
 
 BATCH_SIZE = 25
 
@@ -34,25 +34,21 @@ def _article_line(a: dict) -> str:
 
 def classify(articles: list[dict], usage: UsageTracker, progress=None) -> dict[int, str]:
     """Returns {article_id: category} for relevant articles only."""
-    client = get_client()
+    # Chunks of BATCH_SIZE articles per request (keeps each JSON reply small);
+    # all chunks go out together as one Message Batch.
+    chunks = batched(articles, BATCH_SIZE)
+    prompts = [
+        "Classify these articles:\n\n" + "\n".join(_article_line(a) for a in chunk)
+        for chunk in chunks
+    ]
+    outputs = run_structured_batch(
+        prompts, stage=STAGES["classify"], system=SYSTEM,
+        output_model=ClassificationBatch, usage=usage, progress=progress,
+    )
     result: dict[int, str] = {}
-    batches = batched(articles, BATCH_SIZE)
-    for i, batch in enumerate(batches):
-        if progress:
-            progress(f"batch {i + 1}/{len(batches)}")
-        prompt = "Classify these articles:\n\n" + "\n".join(_article_line(a) for a in batch)
-        response = client.messages.parse(
-            model=MODEL_FAST,
-            max_tokens=8000,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=ClassificationBatch,
-        )
-        usage.add(MODEL_FAST, response.usage)
-        parsed = response.parsed_output
-        if parsed is None:
-            continue  # skip a malformed batch rather than failing the run
-        valid_ids = {a["id"] for a in batch}
+    for index, parsed in outputs.items():
+        # Only trust ids we actually sent in that chunk - the model echoes them.
+        valid_ids = {a["id"] for a in chunks[index]}
         for item in parsed.items:
             if item.id in valid_ids and item.is_ai_relevant:
                 result[item.id] = item.category

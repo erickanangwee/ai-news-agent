@@ -121,7 +121,9 @@ def generate_edition(progress: Optional[ProgressFn] = None) -> str:
             }
             for a in selected[:BRIEFING_STORY_COUNT]
         ]
-        briefing_text = write_briefing(top, usage) if top else ""
+        briefing_text = (
+            write_briefing(top, usage, progress=lambda d: report("briefing", d)) if top else ""
+        )
 
         with db.connect() as conn:
             db.finalize_edition(conn, edition_id, briefing_text)

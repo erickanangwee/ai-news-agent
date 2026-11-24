@@ -14,11 +14,13 @@ sources.yaml ──► Collector (RSS/Atom + arXiv API)
                  SQLite (news.db)
                      │
                      ▼
-   Agent pipeline (Anthropic API, structured outputs)
-   1. Classifier  claude-haiku-4-5   relevance filter + category, batched
-   2. Editor      claude-sonnet-5    neutral significance scoring (1-10)
-   3. Summarizer  claude-haiku-4-5   headline + "what/why it matters"
-   4. Briefing    claude-sonnet-5    front-page editor's note
+   Agent pipeline (Anthropic Message Batches API, structured outputs)
+   1. Classifier  claude-haiku-5-5    relevance filter + category
+   2. Editor      claude-sonnet-5-5   neutral significance scoring (1-10)
+   3. Summarizer  claude-haiku-5-5    headline + "what/why it matters"
+   4. Briefing    claude-sonnet-5-5   front-page editor's note
+   Each stage is one Message Batch (50% off list price); models and effort
+   levels live in the STAGES table in backend/app/agents/__init__.py.
                      │
                      ▼
    FastAPI ◄──────── React broadsheet UI (localhost:8010)
@@ -28,7 +30,10 @@ Each edition selects ~40–60 stories (per-category caps, significance floor) ac
 seven sections: AI Labs & Companies, Research, Industry & Business, Open Source &
 Tools, Policy & Society, Conferences & Events, General AI News.
 
-Typical cost per edition: **a few cents** (usage is printed after every run).
+Typical cost per edition: **a cent or two** (usage and estimated cost are printed after
+every run). The trade-off for batch pricing is speed: the four stages each wait in
+Anthropic's batch queue, usually a few minutes apiece. A stage that hasn't finished
+after an hour is canceled and the run fails with a clear message.
 
 ## Setup (one time)
 
@@ -51,7 +56,8 @@ The script syncs the uv environment, builds the frontend on first run
 (`./start.sh --rebuild` forces a rebuild after frontend changes), and starts the
 server. Open **http://localhost:8010** and press **Generate Edition**. The masthead shows
 live progress (Collecting → Classifying → Ranking → Summarizing → Writing briefing);
-a fresh paper appears in a minute or two.
+each stage waits on Anthropic's batch queue, so a fresh paper usually takes several
+minutes.
 
 - **Today** — the latest edition: morning briefing, lead stories, sections
 - **Archive** — every past edition by date
@@ -77,7 +83,16 @@ uv run python -m app.pipeline              # build today's edition from the term
 - **Edition shape** — `backend/app/pipeline.py`: `TARGET_TOTAL`, `MIN_SIGNIFICANCE`,
   `CATEGORY_CAPS`, lookback windows.
 - **Editorial voice** — the system prompts live in `backend/app/agents/*.py`.
-- **Models** — `backend/app/agents/__init__.py` (`MODEL_FAST`, `MODEL_SMART`).
+- **Models & effort** — the `STAGES` table in `backend/app/agents/__init__.py` (add a
+  `PRICES` row for any new model; a unit test enforces this).
+
+## Tests
+
+```bash
+cd backend
+uv run pytest                                   # unit tests, free, no API calls
+uv run python scripts/compare_models.py         # BILLED: old vs new classifier on real articles
+```
 
 ## Project layout
 

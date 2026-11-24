@@ -16,3 +16,14 @@ dependencies = [
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+# package = false means `app` isn't installed; put backend/ on sys.path so
+# tests can `import app...` the same way `uv run python -m app.pipeline` does.
+pythonpath = ["."]
+testpaths = ["tests"]

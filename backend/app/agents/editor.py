@@ -1,7 +1,7 @@
 """Editor agent: neutral significance scoring for candidate articles."""
 
 from ..models import RankingResult
-from . import MODEL_SMART, UsageTracker, batched, get_client
+from . import STAGES, UsageTracker, batched, run_structured_batch
 
 BATCH_SIZE = 60
 
@@ -29,28 +29,21 @@ def rank(
     articles: list[dict], categories: dict[int, str], usage: UsageTracker, progress=None
 ) -> dict[int, tuple[int, str]]:
     """Returns {article_id: (significance 1-10, rationale)}."""
-    client = get_client()
+    chunks = batched(articles, BATCH_SIZE)
+    prompts = [
+        "Score these articles:\n\n"
+        + "\n".join(_article_line(a, categories[a["id"]]) for a in chunk)
+        for chunk in chunks
+    ]
+    outputs = run_structured_batch(
+        prompts, stage=STAGES["rank"], system=SYSTEM,
+        output_model=RankingResult, usage=usage, progress=progress,
+    )
     result: dict[int, tuple[int, str]] = {}
-    batches = batched(articles, BATCH_SIZE)
-    for i, batch in enumerate(batches):
-        if progress:
-            progress(f"batch {i + 1}/{len(batches)}")
-        prompt = "Score these articles:\n\n" + "\n".join(
-            _article_line(a, categories[a["id"]]) for a in batch
-        )
-        response = client.messages.parse(
-            model=MODEL_SMART,
-            max_tokens=16000,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=RankingResult,
-        )
-        usage.add(MODEL_SMART, response.usage)
-        parsed = response.parsed_output
-        if parsed is None:
-            continue
-        valid_ids = {a["id"] for a in batch}
+    for index, parsed in outputs.items():
+        valid_ids = {a["id"] for a in chunks[index]}
         for item in parsed.items:
             if item.id in valid_ids:
+                # Clamp: the schema says int, not 1-10, so enforce the scale here.
                 result[item.id] = (max(1, min(10, item.significance)), item.rationale)
     return result
