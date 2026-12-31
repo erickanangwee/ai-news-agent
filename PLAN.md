@@ -83,7 +83,6 @@ repo, unused, until Session 6 so there is a way back.
 
 - Some feeds may block GitHub's IP addresses. **Session 1 tests this first** because it
   could sink the plan.
-- Your commit email is in all 6 commits and becomes public. See Session 4.
 - Anyone can read the site. A `noindex` tag asks search engines to skip it; that is a
   request, not access control.
 
@@ -178,11 +177,15 @@ files. Choices the plan did not settle:
 
 Order matters: scan, then public, then secret.
 
-- [ ] Run `gitleaks` over the full history. Any hit: stop and revoke that key first.
-- [ ] **Decide about your email.** Leave it, or rewrite the 6 commits to your GitHub `noreply`
-      address (needs a force-push, and is only easy *before* going public). Either way, use
-      `noreply` for new commits.
-- [ ] Write `scripts/save_state.sh` and `publish.yml`:
+- [x] Run `gitleaks` over the full history. Any hit: stop and revoke that key first.
+      *2026-12-31: 13 commits, no leaks. It does flag the key in the ignored `backend/.env`,
+      so the scan works.*
+- [ ] You: **remove your Gmail address from history** (decided 2026-12-31). GitHub's "keep my email
+      private" setting does not change existing commits; the address is stored inside them. So:
+      commit, rewrite the emails with `git filter-branch`, and push to a **new** repo. The old one
+      is renamed and stays private, because a force-push would leave the old commits readable by
+      SHA. Rehearsed on a clone: only emails and commit ids change.
+- [x] Write `scripts/save_state.sh` and `publish.yml`:
   - Triggers: the two schedules, manual, and push to `main` (rebuilds the site, no API call).
     No pull-request trigger, so outside code never runs near the key.
   - On push, skip prune, check and save as well as the pipeline. `check` requires today's
@@ -192,12 +195,18 @@ Order matters: scan, then public, then secret.
   - Permissions per job: build gets `contents: write`; deploy gets only `pages: write` and
     `id-token: write`.
   - Actions pinned to full commit SHAs, because tags can be moved to malicious code.
+  - The write token exists only in the save step, and npm install scripts are off, so
+    dependencies get fewer chances to misuse it.
+- [ ] You: run the script's push tests before that commit. In the new repo, push only the commit
+      before `publish.yml` for now, so `main` exists but nothing runs yet.
 - [ ] You: make the repo public; turn on secret scanning and push protection; set Pages source
       to "GitHub Actions".
 - [ ] You: create the Anthropic workspace, spend limit and key; create the `news` environment
       limited to `main`; add the secret.
 - [ ] You: seed the `data` branch with a pruned **copy** of `news.db`.
-- [ ] Run it manually.
+- [ ] You: push `main`. That run rebuilds the site without an API call, so it tests restore,
+      build and deploy for free. It comes last because it needs everything above.
+- [ ] Run it manually. This one calls the API.
 
 **Done when:** the site shows a new edition with the laptop off, and the downloaded `data`
 branch DB has an empty `article_state`.
@@ -230,6 +239,7 @@ Use the `cleanup-session` skill with the table below.
 |---|---|---|
 | No new edition | Actions tab | Run the workflow manually |
 | No runs at all | Is the workflow disabled? | Re-enable it |
+| "Restore news.db" fails | Does the `data` branch exist? | Seed it again (Session 4) from the newest `news.db` you have |
 | Pipeline step fails with 401 or a spend-limit error | Anthropic Console | Replace the key or raise the limit |
 | `check` fails | Its message | The saved DB is untouched; fix and re-run |
 | Published, but the page looks old | Hard refresh | Browser or Pages caching |
@@ -244,6 +254,8 @@ is live; remove them if you retire it.
 |---|---|---|---|
 | Repo | `feed-check.yml` (temporary) | 1 | Delete the file in Session 6 |
 | Laptop | Exported JSON (`frontend/public/data`), `frontend/dist`, DB copies | 2-4 | Delete the folders |
+| GitHub | Private repo `ai-news-agent-old` (has your Gmail address) | 4 | Settings > Delete, once the new site works |
+| Laptop | Git refs under `refs/original/` (the commits before the rewrite) | 4 | `git for-each-ref --format='delete %(refname)' refs/original \| git update-ref --stdin` |
 | Git | Tag `local-app` | 3 | `git push origin :local-app`, once you no longer want a way back |
 | Anthropic Console | Workspace and API key (keep) | 4 | Revoke the key, archive the workspace |
 | GitHub | `news` environment and secret (keep) | 4 | Settings > Environments > delete |
@@ -256,6 +268,6 @@ is live; remove them if you retire it.
 | Assumption | Checked in |
 |---|---|
 | Feeds accept requests from GitHub's runners | Session 1: yes, after switching the Import AI feed |
-| Eastern time is right (your commits use UTC-5) | Session 4 |
+| Eastern time is right | Session 4: yes, confirmed 2026-12-31. `America/New_York` follows daylight saving |
 | Four batches normally finish well within the timeout | Session 5 |
 | Pushes to `data` count as repository activity | Day 61 |

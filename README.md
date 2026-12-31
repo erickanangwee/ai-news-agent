@@ -104,7 +104,7 @@ uv run python -m app.state check copy.db --previous news.db   # needs today's ed
 
 ```bash
 cd backend
-uv run pytest                                   # free: no API calls, no network
+uv run pytest                                   # free: no API calls, no network (use Git Bash)
 uv run python scripts/compare_models.py         # BILLED: old vs new classifier on real articles
 
 cd ../frontend
@@ -128,6 +128,9 @@ backend/
     export.py           turns news.db into static JSON
     db.py               SQLite schema + queries (FTS5 search)
     api.py, main.py     old FastAPI server, unused; removed in Session 6 of PLAN.md
+scripts/save_state.sh   saves news.db to the public `data` branch
+.github/workflows/
+  publish.yml           daily edition + GitHub Pages (setup steps: PLAN.md, Session 4)
 frontend/               Vite + React broadsheet UI
   src/
     api.ts              loads the exported JSON

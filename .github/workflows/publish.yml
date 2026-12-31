@@ -1,0 +1,116 @@
+# What: prints today's edition and publishes the site to GitHub Pages.
+# Why:  replaces the laptop, so a new edition appears every morning without it.
+# Fits: runs on a schedule, by hand ("Run workflow"), or on a push to main. A push
+#       only rebuilds the site from the saved DB: no API call, no DB change.
+#       Needs the `data` branch and the `news` environment (see PLAN.md, Session 4).
+name: Publish
+
+on:
+  schedule:
+    # Odd minutes, because GitHub delays or drops runs at busy times such as the
+    # start of an hour. The second run is a backup: --if-missing makes it free.
+    # `timezone` sets when it starts; TZ below sets which date the edition gets.
+    - cron: "17 5 * * *"
+      timezone: America/New_York
+    - cron: "47 8 * * *"
+      timezone: America/New_York
+  workflow_dispatch:
+  push:
+    branches: [main]
+  # No pull_request trigger: other people's code must never run near the API key.
+
+# One run at a time, so two never write the DB at once. Not cancelled, because a
+# half-finished run has already paid for its API calls.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions: {} # nothing by default; each job asks for what it needs
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 270 # four API stages of at most 1 h each, plus the rest
+    environment: news # holds ANTHROPIC_API_KEY; only main may use it
+    permissions:
+      contents: write # to push the `data` branch
+    env:
+      TZ: America/New_York # what date.today() returns; the runner's clock is UTC
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # Actions are pinned to commit SHAs because a tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # keep the write token away from dependencies
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # Fail if a lock file is out of date, instead of installing something untested.
+      # --ignore-scripts: npm packages may not run code just by being installed.
+      - name: Install dependencies
+        run: |
+          uv sync --locked
+          npm ci --ignore-scripts --no-fund --no-audit --prefix ../frontend
+
+      - name: Run tests
+        run: |
+          uv run --no-sync pytest
+          npm test --prefix ../frontend
+
+      # Fails if the branch is missing. Starting from an empty DB instead would
+      # overwrite every past edition. Reading a public repo needs no token.
+      - name: Restore news.db
+        run: |
+          git fetch --depth=1 origin data
+          git show FETCH_HEAD:news.db > news.db
+          cp news.db previous.db
+
+      - name: Print today's edition
+        if: github.event_name != 'push'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} # this step only
+        run: uv run --no-sync python -m app.pipeline --if-missing
+
+      - name: Prune and check news.db
+        if: github.event_name != 'push'
+        run: |
+          uv run --no-sync python -m app.state prune news.db
+          uv run --no-sync python -m app.state check news.db --previous previous.db
+
+      # A failure in any step above stops the job, so the saved DB stays as it was.
+      # setup-git makes git ask gh for the token, which exists only in this step.
+      - name: Save news.db
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          bash ../scripts/save_state.sh news.db
+
+      - name: Build the site
+        run: |
+          uv run --no-sync python -m app.export
+          npm run build --prefix ../frontend
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: frontend/dist
+
+  # Separate job, so the token that can publish never meets our dependencies.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write # proves to Pages which workflow is deploying
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
