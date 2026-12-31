@@ -9,15 +9,14 @@ import anthropic
 from fastapi import APIRouter, HTTPException, Query
 
 from . import db, pipeline
+from .export import edition_out, edition_summary, row_to_article
 from .models import (
     CATEGORY_LABELS,
-    CATEGORY_ORDER,
     ArticleOut,
     EditionOut,
     EditionSummaryOut,
     GenerateStatus,
     SearchResultOut,
-    SectionOut,
 )
 
 router = APIRouter(prefix="/api")
@@ -27,56 +26,18 @@ _gen_lock = threading.Lock()
 _gen_state = GenerateStatus(running=False)
 
 
-def _row_to_article(row: sqlite3.Row) -> ArticleOut:
-    return ArticleOut(
-        id=row["article_id"],
-        url=row["url"],
-        source=row["source"],
-        region=row["region"],
-        published_at=row["published_at"],
-        headline=row["headline"],
-        summary=row["summary"],
-        category=row["category"],
-        category_label=CATEGORY_LABELS.get(row["category"], row["category"]),
-        rank=row["rank"],
-        significance=row["significance"],
-        read=bool(row["read_at"]),
-        bookmarked=bool(row["bookmarked_at"]),
-    )
-
-
-def _edition_out(edition: sqlite3.Row, articles: list[sqlite3.Row]) -> EditionOut:
-    by_cat: dict[str, list[ArticleOut]] = {}
-    for row in articles:
-        by_cat.setdefault(row["category"], []).append(_row_to_article(row))
-    sections = [
-        SectionOut(category=cat, label=CATEGORY_LABELS[cat], articles=by_cat[cat])
-        for cat in CATEGORY_ORDER
-        if cat in by_cat
-    ]
-    return EditionOut(
-        id=edition["id"],
-        date=edition["date"],
-        number=edition["number"],
-        briefing=edition["briefing"],
-        article_count=edition["article_count"],
-        sections=sections,
-    )
-
-
 # ── Editions ──────────────────────────────────────────────────────────────
+
+
+def _load_edition(conn: sqlite3.Connection, edition: sqlite3.Row) -> EditionOut:
+    rows = db.get_edition_articles(conn, edition["id"])
+    return edition_out(edition, [row_to_article(r) for r in rows])
 
 
 @router.get("/editions", response_model=list[EditionSummaryOut])
 def list_editions():
     with db.connect() as conn:
-        return [
-            EditionSummaryOut(
-                id=r["id"], date=r["date"], number=r["number"],
-                article_count=r["article_count"],
-            )
-            for r in db.list_editions(conn)
-        ]
+        return [edition_summary(r) for r in db.list_editions(conn)]
 
 
 @router.get("/editions/latest", response_model=Optional[EditionOut])
@@ -85,7 +46,7 @@ def latest_edition():
         edition = db.get_latest_edition(conn)
         if edition is None:
             return None
-        return _edition_out(edition, db.get_edition_articles(conn, edition["id"]))
+        return _load_edition(conn, edition)
 
 
 @router.get("/editions/{date}", response_model=EditionOut)
@@ -94,7 +55,7 @@ def get_edition(date: str):
         edition = db.get_edition_by_date(conn, date)
         if edition is None:
             raise HTTPException(404, f"No edition for {date}")
-        return _edition_out(edition, db.get_edition_articles(conn, edition["id"]))
+        return _load_edition(conn, edition)
 
 
 # ── Generation ────────────────────────────────────────────────────────────
@@ -191,7 +152,7 @@ def bookmarks():
         rows = db.get_bookmarked(conn)
         return [
             SearchResultOut(
-                article=_row_to_article(r), edition_date=r["edition_date"], snippet=""
+                article=row_to_article(r), edition_date=r["edition_date"], snippet=""
             )
             for r in rows
         ]

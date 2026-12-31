@@ -18,10 +18,10 @@ Written 2026-12-31. Run each session below in a new Claude session
 
 ```
 GitHub Actions, daily (or "Run workflow", or a push to main)
-  build job
+  build job (a push runs only steps 1, 2, 6 and 7)
     1. run tests
     2. restore news.db            <── `data` branch
-    3. app.pipeline --if-missing  ──► Claude API   (skipped on push)
+    3. app.pipeline --if-missing  ──► Claude API
     4. app.state: prune + check
     5. save news.db               ──► `data` branch
     6. app.export                 ──► JSON files
@@ -118,12 +118,13 @@ including arXiv. **If not:** stop and reconsider a VPS, or Task Scheduler on the
 
 ### Session 2: Backend state and export
 
-- [ ] `collector.py`: reject links that are not `http`/`https`.
-- [ ] `pipeline.py`: add `--if-missing`.
-- [ ] `app/state.py`: `prune` and `check`. `check` runs SQLite's integrity check, requires
-      today's edition to be complete with more than 0 stories, and requires at least as many
-      editions as the previously saved DB.
-- [ ] `app/export.py`: write the JSON files. Move the row-to-model helpers out of `api.py`
+- [x] `collector.py`: reject links that are not `http`/`https`.
+- [x] `pipeline.py`: add `--if-missing`.
+- [x] `app/state.py`: `prune` and `check`. `check` runs SQLite's integrity check, requires
+      today's edition to be complete with more than 0 stories, and requires every
+      edition in the previously saved DB to still be there. (Comparing totals would miss losing
+      an old edition on the day a new one is added.) Also fails if reading history is present.
+- [x] `app/export.py`: write the JSON files. Move the row-to-model helpers out of `api.py`
       so both can use them until Session 6.
 
 **Tests** (integration, using a real temporary SQLite file, because the risk is in the SQL):
@@ -138,9 +139,15 @@ Unit tests: the URL check, including `javascript:`, `data:` and mixed case.
 
 **Done when:** tests pass and exporting a *copy* of your real `news.db` gives 3 editions.
 
+**Result, 2026-12-31: passed.** 74 tests; 3 editions exported from a copy, identical before and
+after `prune`, which took the DB from 954 KB to 754 KB. The FastAPI output did not change.
+`prune` keeps old undated and future-dated articles, because the lookback would not stop
+those from returning as new.
+
 ### Session 3: Static frontend
 
-- [ ] `api.ts`: fetch the JSON files. `vite.config.ts`: `base: "./"`, port 3000, no proxy.
+- [ ] `api.ts`: fetch the JSON files (`app.export` writes them to `frontend/public/data`,
+      which Vite serves and copies into `dist/`). `vite.config.ts`: `base: "./"`, port 3000, no proxy.
 - [ ] `HashRouter`; `noindex` tag; Content-Security-Policy tag allowing only our own files.
 - [ ] `readingState.ts`: read marks and bookmarks, **keyed by article URL**, since DB ids could
       be reused if the DB were ever rebuilt. Each bookmark stores the whole story so the page
@@ -169,6 +176,9 @@ Order matters: scan, then public, then secret.
 - [ ] Write `scripts/save_state.sh` and `publish.yml`:
   - Triggers: the two schedules, manual, and push to `main` (rebuilds the site, no API call).
     No pull-request trigger, so outside code never runs near the key.
+  - On push, skip prune, check and save as well as the pipeline. `check` requires today's
+    edition, so a push before the morning run would otherwise fail.
+  - Keep the restored DB as `previous.db`, because `check` needs `--previous`.
   - `concurrency` group without cancelling, so two runs never write the DB at once.
   - Permissions per job: build gets `contents: write`; deploy gets only `pages: write` and
     `id-token: write`.
@@ -224,7 +234,7 @@ is live; remove them if you retire it.
 | Where | What | Session | How to remove |
 |---|---|---|---|
 | Repo | `feed-check.yml` (temporary) | 1 | Delete the file in Session 6 |
-| Laptop | Exported JSON, `frontend/dist`, DB copies | 2-4 | Delete the folders |
+| Laptop | Exported JSON (`frontend/public/data`), `frontend/dist`, DB copies | 2-4 | Delete the folders |
 | Git | Tag `local-app` | 3 | `git push origin :local-app`, once you no longer want a way back |
 | Anthropic Console | Workspace and API key (keep) | 4 | Revoke the key, archive the workspace |
 | GitHub | `news` environment and secret (keep) | 4 | Settings > Environments > delete |

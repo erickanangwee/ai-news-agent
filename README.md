@@ -74,6 +74,17 @@ articles are deduplicated, so re-runs are cheap.
 cd backend
 uv run python -m app.collector --dry-run   # check feed health, no writes
 uv run python -m app.pipeline              # build today's edition from the terminal
+uv run python -m app.pipeline --if-missing # same, but does nothing if today's is complete
+uv run python -m app.export                # write the editions as JSON to frontend/public/data
+```
+
+For the hosted version (see `PLAN.md`). `prune` permanently deletes read marks and
+bookmarks, so run it on a copy, never on the `news.db` you read from:
+
+```bash
+cp news.db copy.db
+uv run python -m app.state prune copy.db
+uv run python -m app.state check copy.db --previous news.db   # needs today's edition
 ```
 
 ## Customizing
@@ -90,7 +101,7 @@ uv run python -m app.pipeline              # build today's edition from the term
 
 ```bash
 cd backend
-uv run pytest                                   # unit tests, free, no API calls
+uv run pytest                                   # free: no API calls, no network
 uv run python scripts/compare_models.py         # BILLED: old vs new classifier on real articles
 ```
 
@@ -103,6 +114,8 @@ backend/
     collector.py        feed fetching, normalization, dedupe
     pipeline.py         orchestrator: collect → classify → rank → summarize → brief
     agents/             the four Claude agents (structured outputs via messages.parse)
+    state.py            prunes and checks news.db before it is published
+    export.py           turns news.db into static JSON
     db.py               SQLite schema + queries (FTS5 search)
     api.py, main.py     FastAPI routes + static serving
 frontend/               Vite + React broadsheet UI

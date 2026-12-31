@@ -57,6 +57,16 @@ def canonical_url(url: str) -> str:
     return urlunparse((p.scheme.lower(), p.netloc.lower(), path, "", query, ""))
 
 
+def is_web_url(url: str) -> bool:
+    """True for http/https links with a host. Feeds are untrusted, and the page
+    uses these as `href`, where `javascript:` would run code when clicked."""
+    try:
+        p = urlparse(url)  # lowercases the scheme; drops tabs/newlines like browsers do
+    except ValueError:  # e.g. "http://[broken"
+        return False
+    return p.scheme in ("http", "https") and bool(p.netloc)
+
+
 def url_hash(url: str) -> str:
     return hashlib.sha1(canonical_url(url).encode()).hexdigest()
 
@@ -80,7 +90,7 @@ def within_window(published_at: Optional[str], cutoff: datetime) -> bool:
 def normalize_entry(entry: Any, source: str, region: Optional[str], hint: Optional[str]) -> Optional[dict]:
     link = getattr(entry, "link", None)
     title = clean_text(getattr(entry, "title", ""), 300)
-    if not link or not title:
+    if not link or not title or not is_web_url(link):
         return None
     return {
         "url": link,

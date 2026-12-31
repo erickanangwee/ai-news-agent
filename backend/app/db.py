@@ -59,11 +59,21 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+def connect(path: Optional[Path] = None) -> sqlite3.Connection:
+    """Open `path`, or the app's own DB_PATH (creating the file if needed)."""
+    # Resolved here, not as a default argument, so tests can repoint DB_PATH.
+    conn = sqlite3.connect(path or DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def connect_existing(path: Path) -> sqlite3.Connection:
+    """Like connect(), but a missing file is an error. sqlite3 would otherwise
+    create an empty DB, so a mistyped path would look like "no editions"."""
+    if not path.is_file():
+        raise FileNotFoundError(f"no database at {path}")
+    return connect(path)
 
 
 def init_db() -> None:

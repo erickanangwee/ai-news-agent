@@ -1,10 +1,12 @@
 """Pipeline orchestrator: collect → classify → rank → summarize → brief → store.
 
 Run from the CLI:
-    python -m app.pipeline
+    python -m app.pipeline                # build or rebuild today's edition
+    python -m app.pipeline --if-missing   # do nothing if today's is complete
 """
 
-import sys
+import argparse
+from contextlib import closing
 from datetime import date
 from typing import Callable, Optional
 
@@ -137,7 +139,25 @@ def generate_edition(progress: Optional[ProgressFn] = None) -> str:
     return today
 
 
-def main() -> None:
+def _has_edition(day: str) -> bool:
+    db.init_db()
+    with closing(db.connect()) as conn:
+        return db.get_edition_by_date(conn, day) is not None  # complete ones only
+
+
+def main(argv: Optional[list[str]] = None) -> None:
+    parser = argparse.ArgumentParser(description="Build today's edition")
+    parser.add_argument(
+        "--if-missing", action="store_true",
+        help="do nothing if today's edition is complete (makes a backup run free)",
+    )
+    args = parser.parse_args(argv)
+
+    today = date.today().isoformat()
+    if args.if_missing and _has_edition(today):
+        print(f"Edition {today} already exists; nothing to do.")
+        return
+
     def report(stage: str, detail: str) -> None:
         print(f"[{stage}] {detail}")
 
@@ -145,4 +165,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
