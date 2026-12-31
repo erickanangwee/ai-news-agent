@@ -101,12 +101,17 @@ included Actions minutes.
       baseline (`backend/feed-baseline.txt`). 30 days instead of 36 h, because over 36 h ten
       sources showed 0 articles, which looks the same as being blocked.
 - [x] Add a temporary `.github/workflows/feed-check.yml` (manual trigger only) running the same command.
-- [ ] You push it to `main` and run it from the Actions tab.
-- [ ] Compare source by source. Drop or replace blocked feeds in `sources.yaml`.
+- [x] You push it to `main` and run it from the Actions tab.
+- [x] Compare source by source. Drop or replace blocked feeds in `sources.yaml`.
 
 **Baseline, 2026-12-31:** 21 of 23 sources returned articles. VentureBeat is already blocked
 locally (429, a bot challenge), and The Gradient has no articles in the window. Neither counts
 towards the 80%, so the runner needs at least 17 of 21, including arXiv.
+
+**Result, 2026-12-31: passed, 20 of 21**, including arXiv (run 52970644808). Import AI failed
+because Substack returns 403 to the runner, so it now uses the author's own feed,
+`jack-clark.net`. VentureBeat was dropped. The new Import AI feed works locally; re-run the
+workflow to confirm it on the runner.
 
 **Done when:** at least 80% of the sources that work locally also work on the runner,
 including arXiv. **If not:** stop and reconsider a VPS, or Task Scheduler on the laptop.
@@ -232,7 +237,7 @@ is live; remove them if you retire it.
 
 | Assumption | Checked in |
 |---|---|
-| Feeds accept requests from GitHub's runners | Session 1 |
+| Feeds accept requests from GitHub's runners | Session 1: yes, 20 of 21 in one run |
 | Eastern time is right (your commits use UTC-5) | Session 4 |
 | Four batches normally finish well within the timeout | Session 5 |
 | Pushes to `data` count as repository activity | Day 61 |

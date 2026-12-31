@@ -48,10 +48,6 @@ feeds:
     url: https://techcrunch.com/category/artificial-intelligence/feed/
     region: US
     category_hint: general
-  - name: VentureBeat AI
-    url: https://venturebeat.com/category/ai/feed/
-    region: US
-    category_hint: general
   - name: The Verge AI
     url: https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
     region: US
@@ -98,7 +94,8 @@ feeds:
 
   # ── Newsletters & commentary ───────────────────────────────────────────
   - name: Import AI
-    url: https://importai.substack.com/feed
+    # The author's own site, same posts. Substack returns 403 to GitHub's runners.
+    url: https://jack-clark.net/feed/
     region: US
     category_hint: general
   - name: The Gradient
