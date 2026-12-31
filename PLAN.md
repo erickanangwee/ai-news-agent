@@ -97,10 +97,16 @@ You do all commits and pushes.
 Riskiest assumption first, while the repo is still private. No API key, no cost beyond
 included Actions minutes.
 
-- [ ] Locally run `uv run python -m app.collector --dry-run` and save the output as a baseline.
-- [ ] Add a temporary `.github/workflows/feed-check.yml` (manual trigger only) running the same command.
+- [x] Locally run `uv run python -m app.collector --dry-run --hours 720` and save the output as a
+      baseline (`backend/feed-baseline.txt`). 30 days instead of 36 h, because over 36 h ten
+      sources showed 0 articles, which looks the same as being blocked.
+- [x] Add a temporary `.github/workflows/feed-check.yml` (manual trigger only) running the same command.
 - [ ] You push it to `main` and run it from the Actions tab.
 - [ ] Compare source by source. Drop or replace blocked feeds in `sources.yaml`.
+
+**Baseline, 2026-12-31:** 21 of 23 sources returned articles. VentureBeat is already blocked
+locally (429, a bot challenge), and The Gradient has no articles in the window. Neither counts
+towards the 80%, so the runner needs at least 17 of 21, including arXiv.
 
 **Done when:** at least 80% of the sources that work locally also work on the runner,
 including arXiv. **If not:** stop and reconsider a VPS, or Task Scheduler on the laptop.
@@ -213,6 +219,7 @@ is live; remove them if you retire it.
 | Where | What | Session | How to remove |
 |---|---|---|---|
 | Repo | `feed-check.yml` (temporary) | 1 | Delete the file in Session 6 |
+| Laptop | `backend/feed-baseline.txt` (do not commit) | 1 | Delete the file once Session 1 is done |
 | Laptop | Exported JSON, `frontend/dist`, DB copies | 2-4 | Delete the folders |
 | Git | Tag `local-app` | 3 | `git push origin :local-app`, once you no longer want a way back |
 | Anthropic Console | Workspace and API key (keep) | 4 | Revoke the key, archive the workspace |

@@ -1,0 +1,41 @@
+# TEMPORARY: delete in Session 6 (see PLAN.md, "Resources to clean up").
+#
+# What: runs the news collector in dry-run mode on a GitHub-hosted runner.
+# Why:  some sites block cloud IP addresses. If too many feeds do, hosting on
+#       GitHub Actions does not work, so we test that before building on it.
+# Fits: started by hand from the Actions tab. Its log is compared, source by
+#       source, with the same command's output on the laptop. It uses no API
+#       key and writes nothing.
+name: Feed check (temporary)
+
+on:
+  workflow_dispatch: # manual only: no schedule, no push trigger
+
+# The job only needs to read the code, so its token can do nothing else.
+permissions:
+  contents: read
+
+jobs:
+  feed-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10 # takes about a minute; a hang must not burn free minutes
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # Pinned to commit SHAs because a tag can be moved to different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes, so don't leave the token on disk
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Separate step, so an install failure is not mistaken for a feed failure.
+      # --locked fails if uv.lock is out of date instead of silently changing it.
+      - name: Install dependencies
+        run: uv sync --locked --no-dev
+
+      # 720 h (30 days), not the usual 36 h: over 36 h many healthy feeds show
+      # "0 articles", which looks the same as a block page that parsed as empty.
+      # A failing feed is reported in the log; it does not fail the job.
+      - name: Fetch every source
+        run: uv run --no-sync python -m app.collector --dry-run --hours 720
