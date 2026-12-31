@@ -25,13 +25,13 @@ export default function EditionPage() {
   if (error || !edition) {
     return (
       <div className="empty-state">
-        <h2>No edition yet</h2>
+        <h2>{error ? "Could not load this edition" : "No edition yet"}</h2>
         <p>
-          {date
-            ? `There is no edition for ${date}.`
-            : "Your first edition hasn't been printed. Press “Generate Edition” above — the agents will collect, rank, and summarize today's AI news (takes a minute or two)."}
+          {error
+            ? `${date ? `There may be no edition for ${date}` : "The paper did not load"}. Try again, or look in the Archive.`
+            : "The first edition hasn't been printed. A new one is published every morning."}
         </p>
-        {error && date && <p className="error-note">{error}</p>}
+        {error && <p className="error-note">{error}</p>}
       </div>
     );
   }
@@ -58,7 +58,7 @@ export default function EditionPage() {
       )}
 
       {edition.sections.map((s, i) => (
-        <SectionBlock key={s.category} section={s} lead={i === 0} />
+        <SectionBlock key={s.category} section={s} editionDate={edition.date} lead={i === 0} />
       ))}
     </main>
   );

@@ -5,15 +5,21 @@ import { api, EditionSummary, formatDate } from "../api";
 export default function Archive() {
   const [editions, setEditions] = useState<EditionSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.editions().then(setEditions).finally(() => setLoaded(true));
+    api
+      .editions()
+      .then(setEditions)
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoaded(true));
   }, []);
 
   return (
     <main>
       <h2 className="page-title">Past Editions</h2>
-      {loaded && editions.length === 0 && (
+      {error && <p className="error-note">{error}</p>}
+      {loaded && !error && editions.length === 0 && (
         <div className="empty-state">
           <p>No editions printed yet.</p>
         </div>

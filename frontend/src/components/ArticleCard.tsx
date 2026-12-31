@@ -1,26 +1,20 @@
-import { useState } from "react";
-import { api, Article, formatTime } from "../api";
+import { formatTime, SearchResult } from "../api";
+import { withBookmark, withRead } from "../readingState";
+import { useReadingState } from "../ReadingStateContext";
+import Highlight from "./Highlight";
 
-export default function ArticleCard({ article }: { article: Article }) {
-  const [read, setRead] = useState(article.read);
-  const [bookmarked, setBookmarked] = useState(article.bookmarked);
-
-  const onOpen = () => {
-    if (!read) {
-      setRead(true);
-      api.markRead(article.id).catch(() => setRead(false));
-    }
-  };
-
-  const onBookmark = async () => {
-    setBookmarked(!bookmarked);
-    try {
-      const res = await api.toggleBookmark(article.id);
-      setBookmarked(res.bookmarked);
-    } catch {
-      setBookmarked(bookmarked);
-    }
-  };
+export default function ArticleCard({
+  story,
+  terms = [],
+}: {
+  story: SearchResult;
+  /** Searched words to highlight. */
+  terms?: string[];
+}) {
+  const { article } = story;
+  const { state, update } = useReadingState();
+  const read = state.read.includes(article.url);
+  const bookmarked = state.bookmarks.some((b) => b.article.url === article.url);
 
   return (
     <article className={`article-card${read ? " read" : ""}`}>
@@ -30,13 +24,23 @@ export default function ArticleCard({ article }: { article: Article }) {
         {article.published_at && <span>{formatTime(article.published_at)}</span>}
       </div>
       <h3 className="headline">
-        <a href={article.url} target="_blank" rel="noreferrer" onClick={onOpen}>
-          {article.headline}
+        <a
+          href={article.url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => update((s) => withRead(s, article.url))}
+        >
+          <Highlight text={article.headline} terms={terms} />
         </a>
       </h3>
-      <p className="summary">{article.summary}</p>
+      <p className="summary">
+        <Highlight text={article.summary} terms={terms} />
+      </p>
       <div className="article-actions">
-        <button className={`bookmark-btn${bookmarked ? " on" : ""}`} onClick={onBookmark}>
+        <button
+          className={`bookmark-btn${bookmarked ? " on" : ""}`}
+          onClick={() => update((s) => withBookmark(s, story, !bookmarked))}
+        >
           {bookmarked ? "★ Bookmarked" : "☆ Bookmark"}
         </button>
       </div>

@@ -23,7 +23,7 @@ sources.yaml ──► Collector (RSS/Atom + arXiv API)
    levels live in the STAGES table in backend/app/agents/__init__.py.
                      │
                      ▼
-   FastAPI ◄──────── React broadsheet UI (localhost:8010)
+   app.export ──► JSON files ──► React broadsheet UI (localhost:3000)
 ```
 
 Each edition selects ~40–60 stories (per-category caps, significance floor) across
@@ -37,33 +37,36 @@ after an hour is canceled and the run fails with a clear message.
 
 ## Setup (one time)
 
-Requirements: [uv](https://docs.astral.sh/uv/), Node 18+.
+Requirements: [uv](https://docs.astral.sh/uv/), Node 22.12+ or 24+.
 
 ```bash
 cd backend
 cp .env.example .env      # then edit .env and paste your Anthropic API key
 ```
 
-That's it — `start.sh` handles the rest (uv environment, frontend build).
+That's it. `uv run` and `start.sh` install the Python and Node packages themselves.
 
 ## Daily use
 
+Print today's edition (calls Claude, usually takes several minutes), then read it:
+
 ```bash
-./start.sh                # from the project root (Git Bash / WSL)
+(cd backend && uv run python -m app.pipeline)   # from the project root, in Git Bash
+./start.sh                                      # then open http://localhost:3000
 ```
 
-The script syncs the uv environment, builds the frontend on first run
-(`./start.sh --rebuild` forces a rebuild after frontend changes), and starts the
-server. Open **http://localhost:8010** and press **Generate Edition**. The masthead shows
-live progress (Collecting → Classifying → Ranking → Summarizing → Writing briefing);
-each stage waits on Anthropic's batch queue, so a fresh paper usually takes several
-minutes.
+`start.sh` makes no API calls. It exports `news.db` to JSON, builds the site and serves
+it. The site is plain files, so run `start.sh` again after printing a new edition.
 
 - **Today** — the latest edition: morning briefing, lead stories, sections
 - **Archive** — every past edition by date
-- **Bookmarks** — stories you starred (☆)
-- **Search** — full-text search across all editions ever printed
+- **Bookmarks** — stories you starred (☆), with Export and Import buttons
+- **Search** — stories containing every word you type, newest first. A word also matches
+  longer words that start with it (`agent` finds `agents`)
 - Clicking a headline opens the original source and dims the story as read
+
+Read marks and bookmarks are stored in your browser, not in `news.db`. Clearing the
+browser's site data deletes them, so use Export to keep a backup or move to another device.
 
 Re-generating on the same day rebuilds today's edition with anything new; already-seen
 articles are deduplicated, so re-runs are cheap.
@@ -103,7 +106,14 @@ uv run python -m app.state check copy.db --previous news.db   # needs today's ed
 cd backend
 uv run pytest                                   # free: no API calls, no network
 uv run python scripts/compare_models.py         # BILLED: old vs new classifier on real articles
+
+cd ../frontend
+npm test                                        # search, bookmarks, import validation
+npm run dev                                     # live reload on port 3000, for UI work
 ```
+
+`npm run dev` shows the JSON from the last export and does not apply the
+Content-Security-Policy. Check the final result with `./start.sh`.
 
 ## Project layout
 
@@ -117,6 +127,10 @@ backend/
     state.py            prunes and checks news.db before it is published
     export.py           turns news.db into static JSON
     db.py               SQLite schema + queries (FTS5 search)
-    api.py, main.py     FastAPI routes + static serving
+    api.py, main.py     old FastAPI server, unused; removed in Session 6 of PLAN.md
 frontend/               Vite + React broadsheet UI
+  src/
+    api.ts              loads the exported JSON
+    readingState.ts     read marks and bookmarks: storage, import validation
+    search.ts           search and highlighting
 ```

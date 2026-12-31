@@ -10,8 +10,6 @@ export interface Article {
   category_label: string;
   rank: number;
   significance: number;
-  read: boolean;
-  bookmarked: boolean;
 }
 
 export interface Section {
@@ -36,43 +34,33 @@ export interface EditionSummary {
   article_count: number;
 }
 
-export interface GenerateStatus {
-  running: boolean;
-  stage: string | null;
-  detail: string | null;
-  error: string | null;
-  edition_date: string | null;
-}
-
 export interface SearchResult {
   article: Article;
   edition_date: string;
-  snippet: string;
 }
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(path);
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+// The files app.export writes. The path is relative, so it works both at
+// localhost:3000/ and under /ai-news-agent/ on GitHub Pages.
+async function get<T>(file: string): Promise<T> {
+  // no-cache = ask whether the file changed before reusing it, so a new edition
+  // shows up right away. Unchanged files are not downloaded again.
+  const res = await fetch(`data/${file}`, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`Could not load ${file}: ${res.status} ${res.statusText}`);
   return res.json();
 }
 
-async function post<T>(path: string): Promise<T> {
-  const res = await fetch(path, { method: "POST" });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-  return res.json();
-}
+const editions = () => get<EditionSummary[]>("index.json"); // newest first
+// Encoded because the date comes from the address bar: "../x" must stay a file name.
+const edition = (date: string) => get<Edition>(`editions/${encodeURIComponent(date)}.json`);
 
 export const api = {
-  latestEdition: () => get<Edition | null>("/api/editions/latest"),
-  edition: (date: string) => get<Edition>(`/api/editions/${date}`),
-  editions: () => get<EditionSummary[]>("/api/editions"),
-  generate: () => post<GenerateStatus>("/api/generate"),
-  generateStatus: () => get<GenerateStatus>("/api/generate/status"),
-  markRead: (id: number) => post<{ ok: boolean }>(`/api/articles/${id}/read`),
-  toggleBookmark: (id: number) =>
-    post<{ bookmarked: boolean }>(`/api/articles/${id}/bookmark`),
-  bookmarks: () => get<SearchResult[]>("/api/bookmarks"),
-  search: (q: string) => get<SearchResult[]>(`/api/search?q=${encodeURIComponent(q)}`),
+  editions,
+  edition,
+  latestEdition: async (): Promise<Edition | null> => {
+    const [latest] = await editions();
+    return latest ? edition(latest.date) : null;
+  },
+  allStories: () => get<SearchResult[]>("search.json"),
 };
 
 export function formatDate(iso: string): string {

@@ -1,5 +1,4 @@
 import { Link, NavLink } from "react-router-dom";
-import GenerateButton from "./GenerateButton";
 
 const today = new Date().toLocaleDateString("en-US", {
   weekday: "long",
@@ -34,7 +33,6 @@ export default function Masthead() {
         <NavLink to="/search" className={nav}>
           Search
         </NavLink>
-        <GenerateButton />
       </nav>
     </header>
   );

@@ -1,19 +1,28 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { api, SearchResult } from "../api";
 import ArticleCard from "../components/ArticleCard";
+import { searchStories, searchTerms } from "../search";
+
+const MAX_SHOWN = 50; // a common word can match thousands of cards
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [searched, setSearched] = useState(false);
+  const [submitted, setSubmitted] = useState("");
+  // Every printed story. Loaded here only, because it is the largest file.
+  const [stories, setStories] = useState<SearchResult[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const onSubmit = async (e: FormEvent) => {
+  useEffect(() => {
+    api.allStories().then(setStories).catch((e) => setError(String(e)));
+  }, []);
+
+  const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (query.trim().length < 2) return;
-    const res = await api.search(query.trim());
-    setResults(res);
-    setSearched(true);
+    setSubmitted(query.trim());
   };
+
+  const terms = searchTerms(submitted);
+  const results = stories ? searchStories(stories, terms) : [];
 
   return (
     <main>
@@ -27,22 +36,23 @@ export default function SearchPage() {
         />
         <button type="submit">Search</button>
       </form>
-      {searched && results.length === 0 && (
+      {error && <p className="error-note">{error}</p>}
+      {submitted && !stories && !error && <p className="result-count">Loading stories…</p>}
+      {submitted && stories && results.length === 0 && (
         <div className="empty-state">
-          <p>No stories matched “{query}”.</p>
+          <p>No stories matched “{submitted}”.</p>
         </div>
       )}
+      {results.length > MAX_SHOWN && (
+        <p className="result-count">
+          Showing the newest {MAX_SHOWN} of {results.length} matches. Add a word to narrow it down.
+        </p>
+      )}
       <div className="result-list">
-        {results.map((r) => (
+        {results.slice(0, MAX_SHOWN).map((r) => (
           <div key={`${r.edition_date}-${r.article.id}`}>
             <span className="edition-chip">Edition of {r.edition_date}</span>
-            <ArticleCard article={r.article} />
-            {r.snippet && (
-              <p
-                className="result-snippet"
-                dangerouslySetInnerHTML={{ __html: r.snippet }}
-              />
-            )}
+            <ArticleCard story={r} terms={terms} />
           </div>
         ))}
       </div>

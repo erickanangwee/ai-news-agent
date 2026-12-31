@@ -3,9 +3,11 @@ import ArticleCard from "./ArticleCard";
 
 export default function SectionBlock({
   section,
+  editionDate,
   lead = false,
 }: {
   section: Section;
+  editionDate: string;
   lead?: boolean;
 }) {
   return (
@@ -18,7 +20,7 @@ export default function SectionBlock({
       </div>
       <div className="section-grid">
         {section.articles.map((a) => (
-          <ArticleCard key={a.id} article={a} />
+          <ArticleCard key={a.id} story={{ article: a, edition_date: editionDate }} />
         ))}
       </div>
     </section>

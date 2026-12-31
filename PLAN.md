@@ -146,17 +146,17 @@ those from returning as new.
 
 ### Session 3: Static frontend
 
-- [ ] `api.ts`: fetch the JSON files (`app.export` writes them to `frontend/public/data`,
+- [x] `api.ts`: fetch the JSON files (`app.export` writes them to `frontend/public/data`,
       which Vite serves and copies into `dist/`). `vite.config.ts`: `base: "./"`, port 3000, no proxy.
-- [ ] `HashRouter`; `noindex` tag; Content-Security-Policy tag allowing only our own files.
-- [ ] `readingState.ts`: read marks and bookmarks, **keyed by article URL**, since DB ids could
+- [x] `HashRouter`; `noindex` tag; Content-Security-Policy tag allowing only our own files.
+- [x] `readingState.ts`: read marks and bookmarks, **keyed by article URL**, since DB ids could
       be reused if the DB were ever rebuilt. Each bookmark stores the whole story so the page
       needs no lookup.
-- [ ] Export/Import on the Bookmarks page. Import validates the file, including URL schemes,
+- [x] Export/Import on the Bookmarks page. Import validates the file, including URL schemes,
       and rejects bad input with a visible message.
-- [ ] Browser search without `dangerouslySetInnerHTML`.
-- [ ] Remove `GenerateButton`; update the empty-state text.
-- [ ] `start.sh`: export, build and serve locally on port 3000.
+- [x] Browser search without `dangerouslySetInnerHTML`.
+- [x] Remove `GenerateButton`; update the empty-state text.
+- [x] `start.sh`: export, build and serve locally on port 3000.
 
 **Tests** (add `vitest`; unit, because these are pure functions): search with several words,
 no match, and `<script>` in a headline; import with bad JSON, wrong shape and a `javascript:`
@@ -164,6 +164,15 @@ URL; storage that is full or disabled.
 
 **Done when:** every page works locally, including refresh on Archive, with FastAPI stopped.
 Tag the last commit before this session `local-app` as the way back.
+
+**Result, 2026-12-31: passed.** 37 frontend and 74 backend tests. The built site was also
+driven in Edge, at `/` and under `/ai-news-agent/`: every page, refresh, export and import,
+blocked and full storage, a hostile headline, and the CSP. It made no request outside its own
+files. Choices the plan did not settle:
+- Search matches the *start* of words, so `ai` does not find "said". It shows the newest 50.
+- Import merges with what is there, so it cannot delete a bookmark.
+- The CSP is added at build time only, because Vite's dev server needs an inline script.
+- The 6 read marks in the local `news.db` were not carried over; there were no bookmarks.
 
 ### Session 4: Go public and publish
 
