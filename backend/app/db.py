@@ -1,7 +1,7 @@
 """SQLite storage: articles, editions, reading state, and FTS5 search."""
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -126,14 +126,27 @@ def get_articles_by_ids(conn: sqlite3.Connection, ids: list[int]) -> list[sqlite
     return list(conn.execute(f"SELECT * FROM articles WHERE id IN ({q})", ids))
 
 
-def unassigned_recent_article_ids(conn: sqlite3.Connection, hours: int = 48) -> list[int]:
-    """Articles collected recently that are not yet part of any edition."""
+def unassigned_recent_article_ids(
+    conn: sqlite3.Connection, edition_id: int, hours: int
+) -> list[int]:
+    """Unprinted articles collected since the last complete edition before this
+    one, and within `hours`. Older ones were already judged, and paid for, then.
+    """
+    # Built in Python to match the format now_iso() stores. SQLite's datetime()
+    # puts a space where these have a "T", so it lets the whole cutoff date in.
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat(timespec="seconds")
+    # An edition's row is created just after its articles are collected, so
+    # created_at separates judged from new. `>` because both can share a second.
+    # Skipping this edition's own row lets a same-day rebuild see its articles.
     rows = conn.execute(
         """SELECT a.id FROM articles a
-           WHERE a.collected_at >= datetime('now', ?)
+           WHERE a.collected_at >= :cutoff
+             AND a.collected_at > COALESCE(
+                 (SELECT MAX(created_at) FROM editions
+                  WHERE status = 'complete' AND id != :edition_id), '')
              AND NOT EXISTS (SELECT 1 FROM edition_articles ea WHERE ea.article_id = a.id)
            ORDER BY a.published_at DESC""",
-        (f"-{hours} hours",),
+        {"cutoff": cutoff, "edition_id": edition_id},
     )
     return [r[0] for r in rows]
 

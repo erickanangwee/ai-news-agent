@@ -57,7 +57,9 @@ def generate_edition(progress: Optional[ProgressFn] = None) -> str:
         db.set_edition_status(conn, edition_id, "generating")
         # Re-running the same day rebuilds the edition from scratch
         db.clear_edition_articles(conn, edition_id)
-        candidate_ids = db.unassigned_recent_article_ids(conn, CANDIDATE_WINDOW_HOURS)
+        candidate_ids = db.unassigned_recent_article_ids(
+            conn, edition_id, CANDIDATE_WINDOW_HOURS
+        )
         rows = db.get_articles_by_ids(conn, candidate_ids)
     candidates = [dict(r) for r in rows]
 
@@ -149,7 +151,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Build today's edition")
     parser.add_argument(
         "--if-missing", action="store_true",
-        help="do nothing if today's edition is complete (makes a backup run free)",
+        help="do nothing if today's edition is complete (makes a repeat run free)",
     )
     args = parser.parse_args(argv)
 

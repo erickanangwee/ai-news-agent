@@ -30,7 +30,7 @@ Each edition selects ~40–60 stories (per-category caps, significance floor) ac
 seven sections: AI Labs & Companies, Research, Industry & Business, Open Source &
 Tools, Policy & Society, Conferences & Events, General AI News.
 
-Typical cost per edition: **a cent or two** (usage and estimated cost are printed after
+Typical cost per edition: **roughly 10 cents** for ~300 new articles (an estimate; usage and estimated cost are printed after
 every run). The trade-off for batch pricing is speed: the four stages each wait in
 Anthropic's batch queue, usually a few minutes apiece. A stage that hasn't finished
 after an hour is canceled and the run fails with a clear message.
@@ -46,7 +46,17 @@ cp .env.example .env      # then edit .env and paste your Anthropic API key
 
 That's it. `uv run` and `start.sh` install the Python and Node packages themselves.
 
-## Daily use
+## Print an edition on GitHub
+
+Open [Actions > Publish](https://github.com/erickanangwee/ai-news-agent/actions/workflows/publish.yml),
+click **Run workflow**, and read it about 7 minutes later at
+<https://erickanangwee.github.io/ai-news-agent/>. From a terminal: `gh workflow run publish.yml`.
+
+Nothing runs on a schedule. A second run on the same (US Eastern) day makes no API call and
+keeps that day's edition. Each run collects the last 36 hours, so news older than that is
+missed if you skip a few days.
+
+## Use it locally
 
 Print today's edition (calls Claude, usually takes several minutes), then read it:
 
@@ -130,7 +140,7 @@ backend/
     api.py, main.py     old FastAPI server, unused; removed in Session 6 of PLAN.md
 scripts/save_state.sh   saves news.db to the public `data` branch
 .github/workflows/
-  publish.yml           daily edition + GitHub Pages (setup steps: PLAN.md, Session 4)
+  publish.yml           prints an edition on demand + GitHub Pages (setup steps: PLAN.md, Session 4)
 frontend/               Vite + React broadsheet UI
   src/
     api.ts              loads the exported JSON

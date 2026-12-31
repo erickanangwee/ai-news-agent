@@ -29,7 +29,7 @@ export default function EditionPage() {
         <p>
           {error
             ? `${date ? `There may be no edition for ${date}` : "The paper did not load"}. Try again, or look in the Archive.`
-            : "The first edition hasn't been printed. A new one is published every morning."}
+            : "The first edition hasn't been printed. Start the Publish workflow on GitHub to print one."}
         </p>
         {error && <p className="error-note">{error}</p>}
       </div>

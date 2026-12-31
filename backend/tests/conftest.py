@@ -46,7 +46,9 @@ class NewsDb:
                          (days_ago(collected), article_id))
         return article_id
 
-    def add_edition(self, date: str, article_ids: list[int], *, status: str = "complete") -> int:
+    def add_edition(self, date: str, article_ids: list[int], *, status: str = "complete",
+                    created: float = 0) -> int:
+        """`created` is the edition's age in days."""
         categories = ["research", "labs"]
         with closing(db.connect(self.path)) as conn, conn:
             edition_id = db.get_or_create_edition(conn, date)["id"]
@@ -57,6 +59,8 @@ class NewsDb:
                 )
             db.finalize_edition(conn, edition_id, f"Briefing {date}")
             db.set_edition_status(conn, edition_id, status)
+            conn.execute("UPDATE editions SET created_at = ? WHERE id = ?",
+                         (days_ago(created), edition_id))
         return edition_id
 
     def mark_read_and_bookmarked(self, article_id: int) -> None:

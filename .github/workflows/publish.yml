@@ -1,20 +1,13 @@
 # What: prints today's edition and publishes the site to GitHub Pages.
-# Why:  replaces the laptop, so a new edition appears every morning without it.
-# Fits: runs on a schedule, by hand ("Run workflow"), or on a push to main. A push
-#       only rebuilds the site from the saved DB: no API call, no DB change.
-#       Needs the `data` branch and the `news` environment (see PLAN.md, Session 4).
+# Why:  replaces the laptop, so an edition can be printed from any device.
+# Fits: you start it from the Actions tab ("Run workflow") when you want a paper.
+#       A push to main also runs it, but only rebuilds the site from the saved DB:
+#       no API call, no DB change. Needs the `data` branch and the `news`
+#       environment (see PLAN.md, Session 4).
 name: Publish
 
 on:
-  schedule:
-    # Odd minutes, because GitHub delays or drops runs at busy times such as the
-    # start of an hour. The second run is a backup: --if-missing makes it free.
-    # `timezone` sets when it starts; TZ below sets which date the edition gets.
-    - cron: "17 5 * * *"
-      timezone: America/New_York
-    - cron: "47 8 * * *"
-      timezone: America/New_York
-  workflow_dispatch:
+  workflow_dispatch: # by hand; needs write access to the repo
   push:
     branches: [main]
   # No pull_request trigger: other people's code must never run near the API key.
@@ -69,6 +62,7 @@ jobs:
           git show FETCH_HEAD:news.db > news.db
           cp news.db previous.db
 
+      # --if-missing: starting it twice in one day does not pay twice.
       - name: Print today's edition
         if: github.event_name != 'push'
         env:

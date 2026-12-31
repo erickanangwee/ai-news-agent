@@ -5,10 +5,10 @@ Written 2026-12-31. Run each session below in a new Claude session
 
 ## 1. Goal and constraints
 
-**Goal:** a new edition appears every morning at
+**Goal** (changed 2026-12-31 from "every morning"): a new edition appears when I start one, at
 `https://erickanangwee.github.io/ai-news-agent/` with the laptop off.
 
-- Hosting cost $0; Claude API cost unchanged (the README says a cent or two per edition).
+- Hosting cost $0; Claude API cost unchanged (the README said a cent or two per edition; it is more, see Session 4).
 - The site and repo are public. The API key and reading history are not.
 - One user. No accounts, no server.
 
@@ -17,7 +17,7 @@ Written 2026-12-31. Run each session below in a new Claude session
 ## 2. Architecture
 
 ```
-GitHub Actions, daily (or "Run workflow", or a push to main)
+GitHub Actions, on "Run workflow" (or a push to main)
   build job (a push runs only steps 1, 2, 6 and 7)
     1. run tests
     2. restore news.db            <── `data` branch
@@ -38,7 +38,7 @@ GitHub Actions, daily (or "Run workflow", or a push to main)
 | `scripts/save_state.sh` (new) | Pushes `news.db` to the `data` branch | Runners are wiped after every job |
 | `app/export.py` (new) | Turns the DB into static JSON | Pages cannot run FastAPI or SQLite |
 | `frontend/` (changed) | Reads JSON; keeps reading state in the browser | There is no API to call |
-| `.github/workflows/publish.yml` (new) | Runs everything on a schedule | Replaces the laptop |
+| `.github/workflows/publish.yml` (new) | Runs everything on demand | Replaces the laptop |
 
 **Exported files:** `data/index.json` (edition list, newest first),
 `data/editions/<date>.json` (same shape as today's `EditionOut`), and
@@ -51,6 +51,8 @@ repo, unused, until Session 6 so there is a way back.
 ## 3. Drawbacks and the fix chosen for each
 
 ### Raised in our discussion
+
+The two schedule rows no longer apply: since 2026-12-31 runs are started by hand.
 
 | Drawback | Fix | Why this one, and what was rejected |
 |---|---|---|
@@ -180,7 +182,7 @@ Order matters: scan, then public, then secret.
 - [x] Run `gitleaks` over the full history. Any hit: stop and revoke that key first.
       *2026-12-31: 13 commits, no leaks. It does flag the key in the ignored `backend/.env`,
       so the scan works.*
-- [ ] You: **remove your Gmail address from history** (decided 2026-12-31). GitHub's "keep my email
+- [x] You: **remove your Gmail address from history** (decided 2026-12-31). GitHub's "keep my email
       private" setting does not change existing commits; the address is stored inside them. So:
       commit, rewrite the emails with `git filter-branch`, and push to a **new** repo. The old one
       is renamed and stays private, because a force-push would leave the old commits readable by
@@ -197,32 +199,42 @@ Order matters: scan, then public, then secret.
   - Actions pinned to full commit SHAs, because tags can be moved to malicious code.
   - The write token exists only in the save step, and npm install scripts are off, so
     dependencies get fewer chances to misuse it.
-- [ ] You: run the script's push tests before that commit. In the new repo, push only the commit
+- [x] You: run the script's push tests before that commit. In the new repo, push only the commit
       before `publish.yml` for now, so `main` exists but nothing runs yet.
-- [ ] You: make the repo public; turn on secret scanning and push protection; set Pages source
+- [x] You: make the repo public; turn on secret scanning and push protection; set Pages source
       to "GitHub Actions".
-- [ ] You: create the Anthropic workspace, spend limit and key; create the `news` environment
+- [x] You: create the Anthropic workspace, spend limit and key; create the `news` environment
       limited to `main`; add the secret.
-- [ ] You: seed the `data` branch with a pruned **copy** of `news.db`.
-- [ ] You: push `main`. That run rebuilds the site without an API call, so it tests restore,
+- [x] You: seed the `data` branch with a pruned **copy** of `news.db`.
+- [x] You: push `main`. That run rebuilds the site without an API call, so it tests restore,
       build and deploy for free. It comes last because it needs everything above.
-- [ ] Run it manually. This one calls the API.
+- [x] Run it manually. This one calls the API.
 
 **Done when:** the site shows a new edition with the laptop off, and the downloaded `data`
 branch DB has an empty `article_state`.
 
+**Result, 2026-12-31: passed.** The free push run took 48 s and the API run 6 min 35 s. The live
+site shows 4 editions, the newest with 31 stories. The `data` branch has one commit, and its DB
+has an empty `article_state`. All 14 commits on `main` use `noreply`.
+**Found:** that edition cost about $0.215, not "a cent or two". Daily, that is about $6.50 a
+month, over a $5 limit. About half of the 625 articles sent to Claude were the previous day's
+rejects, because the pipeline's 48 h candidate window is longer than the day between runs.
+
+**Follow-up, same day:** each article is now judged for one edition only (those collected since
+the last complete edition), which should halve the cost. The schedule was removed: you start
+each edition from the Actions tab. `--if-missing` still makes a second run that day free.
+
 ### Session 5: Prove it holds up
 
-After about 7 days of scheduled runs.
+After about 7 editions.
 
-- [ ] Review run times, start delays, API cost, and DB size against the estimates here.
-- [ ] Confirm the backup run skips without calling the API.
+- [ ] Review run times, API cost (expect about $0.11 an edition), and DB size against the estimates here.
+- [ ] Start it twice in one day. Confirm the second run makes no API call.
 - [ ] Break it on purpose: run with a bad key. Expect a failed run, an email, the old site still
       up, and the `data` branch unchanged. Restore the key.
 - [ ] Practise a restore: download `news.db` from `data` and run locally from it.
-- [ ] Set a reminder for day 61 to check the schedule is still enabled.
 
-**Done when:** at least 6 of 7 editions published without help.
+**Done when:** at least 6 of 7 runs published an edition without help.
 
 ### Session 6: Clean-up
 
@@ -231,14 +243,13 @@ Use the `cleanup-session` skill with the table below.
 - [ ] Delete FastAPI (`api.py`, `main.py`), its dependencies, and DB code only it used
       (search index, reading state).
 - [ ] Update the README: architecture, fresh-clone setup, how to run by hand, how to restore.
-- [ ] Work through the table; run all tests; confirm one more scheduled edition.
+- [ ] Work through the table; run all tests; confirm one more edition.
 
 ## 5. Failure guide
 
 | Symptom | Look at | Likely fix |
 |---|---|---|
 | No new edition | Actions tab | Run the workflow manually |
-| No runs at all | Is the workflow disabled? | Re-enable it |
 | "Restore news.db" fails | Does the `data` branch exist? | Seed it again (Session 4) from the newest `news.db` you have |
 | Pipeline step fails with 401 or a spend-limit error | Anthropic Console | Replace the key or raise the limit |
 | `check` fails | Its message | The saved DB is untouched; fix and re-run |
@@ -260,7 +271,7 @@ is live; remove them if you retire it.
 | Anthropic Console | Workspace and API key (keep) | 4 | Revoke the key, archive the workspace |
 | GitHub | `news` environment and secret (keep) | 4 | Settings > Environments > delete |
 | GitHub | `data` branch (keep) | 4 | `git push origin --delete data` |
-| GitHub | Pages site and schedule (keep) | 4 | Disable the workflow, then unpublish Pages |
+| GitHub | Pages site and workflow (keep) | 4 | Disable the workflow, then unpublish Pages |
 | Anthropic Console | Old local key, if no longer used | 6 | Revoke it and delete `backend/.env` |
 
 ## 7. Assumptions to verify
@@ -270,4 +281,3 @@ is live; remove them if you retire it.
 | Feeds accept requests from GitHub's runners | Session 1: yes, after switching the Import AI feed |
 | Eastern time is right | Session 4: yes, confirmed 2026-12-31. `America/New_York` follows daylight saving |
 | Four batches normally finish well within the timeout | Session 5 |
-| Pushes to `data` count as repository activity | Day 61 |
